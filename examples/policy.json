@@ -1,0 +1,6 @@
+{
+  "maxRemoved": 0,
+  "protectedColumns": ["label"],
+  "allowColumnsAdded": true,
+  "nullRateJumpThreshold": 0.1
+}

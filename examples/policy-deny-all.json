@@ -1,0 +1,7 @@
+{
+  "maxRemoved": 0,
+  "maxChanged": 0,
+  "maxAdded": 0,
+  "protectedColumns": ["label", "score", "sequence"],
+  "allowColumnsAdded": false
+}

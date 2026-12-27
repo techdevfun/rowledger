@@ -1,0 +1,4 @@
+id,sequence,label,score
+r1,SEQ1001,common,0.9
+r3,SEQ1003,common,0.7
+r5,SEQ1005,common,0.8

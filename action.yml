@@ -1,0 +1,81 @@
+name: "rowledger"
+description: "Verify data files against a before-step ledger and fail CI when rows were silently removed, changed or added beyond policy."
+author: "TECHDEV"
+branding:
+  icon: "book-open"
+  color: "green"
+inputs:
+  before:
+    description: "Ledger JSON from rowledger snapshot, relative to the workspace"
+    required: true
+  after:
+    description: "After file(s), space-separated, relative to the workspace"
+    required: true
+  policy:
+    description: "Policy JSON file, relative to the workspace (optional)"
+    required: false
+    default: ""
+outputs:
+  verdict:
+    description: "Overall verdict: PASS, REVIEW or DENY"
+    value: ${{ steps.verify.outputs.verdict }}
+  removed:
+    description: "Removed row count"
+    value: ${{ steps.verify.outputs.removed }}
+  added:
+    description: "Added row count"
+    value: ${{ steps.verify.outputs.added }}
+  changed:
+    description: "Changed row count"
+    value: ${{ steps.verify.outputs.changed }}
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+    - name: Build rowledger from the action checkout if needed
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        if [ ! -f dist/cli.js ]; then
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
+          npm run build
+        fi
+    - name: Verify after files against the ledger
+      id: verify
+      shell: bash
+      env:
+        INPUT_BEFORE: ${{ inputs.before }}
+        INPUT_AFTER: ${{ inputs.after }}
+        INPUT_POLICY: ${{ inputs.policy }}
+      run: |
+        set +e
+        after_args=()
+        for f in $INPUT_AFTER; do after_args+=("$GITHUB_WORKSPACE/$f"); done
+        policy_args=()
+        if [ -n "$INPUT_POLICY" ]; then policy_args=(--policy "$GITHUB_WORKSPACE/$INPUT_POLICY"); fi
+        node "$GITHUB_ACTION_PATH/dist/cli.js" verify \
+          --before "$GITHUB_WORKSPACE/$INPUT_BEFORE" \
+          --after "${after_args[@]}" \
+          "${policy_args[@]}" \
+          --json > "$RUNNER_TEMP/rowledger.json"
+        code=$?
+        read -r verdict removed added changed <<EOF2
+        $(node -e 'const fs=require("fs");try{const r=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));console.log(r.verdict,r.totals.removed,r.totals.added,r.totals.changed)}catch{console.log("ERROR 0 0 0")}' "$RUNNER_TEMP/rowledger.json")
+        EOF2
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        echo "removed=$removed" >> "$GITHUB_OUTPUT"
+        echo "added=$added" >> "$GITHUB_OUTPUT"
+        echo "changed=$changed" >> "$GITHUB_OUTPUT"
+        node "$GITHUB_ACTION_PATH/dist/cli.js" verify \
+          --before "$GITHUB_WORKSPACE/$INPUT_BEFORE" \
+          --after "${after_args[@]}" \
+          "${policy_args[@]}" || true
+        echo "rowledger verdict: $verdict (removed $removed, added $added, changed $changed)" >> "$GITHUB_STEP_SUMMARY"
+        exit $code

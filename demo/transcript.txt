@@ -1,0 +1,29 @@
+# rowledger demo - real CLI output, synthetic data only
+$ node dist/cli.js replay
+Replay: 200 training rows, 8 rare-class rows (every 25th).
+Agent step reports: "cleaned the dataset, all rows kept."
+train.csv: 200 -> 192 rows, removed 8, added 0, changed 0
+  removed keys: row-025, row-050, row-075, row-100, row-125, row-150, row-175, row-200
+[deny] removed rows 8 exceeds policy maxRemoved 0
+Verdict: DENY
+Removed rare-class keys named: row-025, row-050, row-075, row-100, row-125, row-150, row-175, row-200
+
+Clean transform: same rows plus a derived score_band column, policy allows added columns.
+train.csv: 200 -> 200 rows, removed 0, added 0, changed 0
+[info] train.csv: columns added (allowed by policy): score_band
+Verdict: PASS
+Replay calibration: OK (silent drop DENIED, clean transform PASS)
+exit code: 0
+
+$ node dist/cli.js snapshot examples/train.csv --key id --out /tmp/ledger.json
+train.csv: 5 rows, columns [id, sequence, label, score]
+Ledger written to /tmp/ledger.json (hash 97d13cc80a6b55cf...)
+exit code: 0
+
+$ cp examples/train-after-drop.csv /tmp/after/train.csv  # agent step, reports success
+$ node dist/cli.js verify --before /tmp/ledger.json --after /tmp/after/train.csv --policy examples/policy.json
+train.csv: 5 -> 3 rows, removed 2, added 0, changed 0
+  removed keys: r2, r4
+[deny] removed rows 2 exceeds policy maxRemoved 0
+Verdict: DENY
+exit code: 2
